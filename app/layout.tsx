@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function RootLayout({
         <footer className="app-credit">
           Esta app ha sido creada, diseñada e implementada por Rodolfo Díaz Guerra y Marcelo Díaz Flores.
         </footer>
+        <Analytics />
       </body>
     </html>
   );
