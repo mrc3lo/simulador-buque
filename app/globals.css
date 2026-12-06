@@ -195,8 +195,16 @@ a { color: inherit; text-decoration: none; }
 .starboard-text { color: #63dfd0; }
 .balance-line { position: relative; height: 2px; background: #ffffff2b; }
 .balance-line i { position: absolute; top: 50%; width: .55rem; height: .55rem; transform: translate(-50%, -50%); border: 2px solid white; border-radius: 50%; background: var(--amber-400); transition: left .35s ease; }
-.ship-viewport { position: relative; min-height: 390px; }
+.ship-viewport { position: relative; min-height: 390px; overflow: hidden; }
 .ship-canvas canvas { display: block !important; width: 100% !important; height: auto !important; }
+.ship-point-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ship-point-label { position: absolute; left: 50%; top: 50%; opacity: 0; display: inline-flex; align-items: center; gap: .32rem; padding: .18rem .48rem; border: 1px solid currentColor; border-radius: .45rem; background: #041521d9; font-size: .74rem; line-height: 1.2; white-space: nowrap; transform: translate(11px, -50%); backdrop-filter: blur(4px); box-shadow: 0 2px 8px #00000059; transition: opacity .15s ease; }
+.ship-point-label.is-kg { color: #ff7b75; }
+.ship-point-label.is-kb { color: #68b5ff; }
+.ship-point-label.is-km { color: #4be4b9; }
+.ship-point-dot { width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.ship-point-code { font-weight: 800; letter-spacing: .03em; }
+.ship-point-value { color: #f3f8fa; font-weight: 700; font-variant-numeric: tabular-nums; }
 .canvas-hint { position: absolute; right: .8rem; bottom: .7rem; padding: .35rem .55rem; border-radius: .45rem; background: #03141dcc; color: #8ea9b3; font-size: .68rem; pointer-events: none; }
 .canvas-error { position: absolute; inset: 0; display: grid; place-items: center; color: white; background: #0b2735; }
 .metrics-panel { position: sticky; top: 1rem; display: flex; max-height: calc(100svh - 14rem); flex-direction: column; gap: .8rem; align-self: start; overflow-y: auto; overscroll-behavior: contain; padding: .9rem; border-color: #c0d7de; background: linear-gradient(160deg, #f9fcfd, #edf6f7); scrollbar-color: #9dbfc7 transparent; scrollbar-width: thin; }

@@ -3,12 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import type { ShipMetrics } from "@/lib/physics";
 
+interface P5Matrix {
+  mat4: ArrayLike<number>;
+}
+
+interface P5RendererGL {
+  uMVMatrix?: P5Matrix;
+  uPMatrix?: P5Matrix;
+}
+
 interface P5Canvas {
   WEBGL: string;
   HALF_PI: number;
   TRIANGLES: string;
   width: number;
   height: number;
+  _renderer?: P5RendererGL;
   setup?: () => void;
   draw?: () => void;
   windowResized?: () => void;
@@ -35,18 +45,32 @@ interface P5Canvas {
   beginShape: (kind: string) => void;
   vertex: (x: number, y: number, z: number) => void;
   endShape: () => void;
-  textSize: (size: number) => void;
-  text: (value: string, x: number, y: number) => void;
 }
+
+type ReferencePointKey = "kg" | "kb" | "km";
+
+const REFERENCE_POINT_META: ReadonlyArray<{
+  key: ReferencePointKey;
+  label: string;
+  colorClass: string;
+  color: [number, number, number];
+}> = [
+  { key: "kg", label: "KG", colorClass: "is-kg", color: [241, 86, 79] },
+  { key: "kb", label: "KB", colorClass: "is-kb", color: [62, 157, 255] },
+  { key: "km", label: "KM", colorClass: "is-km", color: [45, 211, 164] },
+];
 
 type P5Constructor = new (
   sketch: (p: P5Canvas) => void,
   node: HTMLElement,
 ) => { remove: () => void };
 
+type LabelRefMap = Record<ReferencePointKey, HTMLDivElement | null>;
+
 export function ShipCanvas({ metrics }: { metrics: ShipMetrics }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const metricsRef = useRef(metrics);
+  const labelRefs = useRef<LabelRefMap>({ kg: null, kb: null, km: null });
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -64,7 +88,7 @@ export function ShipCanvas({ metrics }: { metrics: ShipMetrics }) {
 
         const P5 = p5Module.default as unknown as P5Constructor;
         instance = new P5(
-          (p) => makeSketch(p, containerRef, metricsRef),
+          (p) => makeSketch(p, containerRef, metricsRef, labelRefs),
           containerRef.current,
         );
       } catch {
@@ -80,9 +104,32 @@ export function ShipCanvas({ metrics }: { metrics: ShipMetrics }) {
     };
   }, []);
 
+  const pointValues: Record<ReferencePointKey, number> = {
+    kg: metrics.kgM,
+    kb: metrics.kbM,
+    km: metrics.kmM,
+  };
+
   return (
     <div className="ship-viewport" aria-label="Visualización 3D del buque">
       <div ref={containerRef} className="ship-canvas" />
+      <div className="ship-point-labels" aria-hidden="true">
+        {REFERENCE_POINT_META.map(({ key, label, colorClass }) => (
+          <div
+            key={key}
+            ref={(el) => {
+              labelRefs.current[key] = el;
+            }}
+            className={`ship-point-label ${colorClass}`}
+          >
+            <span className="ship-point-dot" />
+            <span className="ship-point-code">{label}</span>
+            <strong className="ship-point-value">
+              {pointValues[key].toFixed(2)} m
+            </strong>
+          </div>
+        ))}
+      </div>
       <div className="canvas-hint">Arrastra para rotar · rueda para acercar</div>
       {failed && (
         <div className="canvas-error">No se pudo cargar la visualización 3D.</div>
@@ -95,6 +142,7 @@ function makeSketch(
   p: P5Canvas,
   containerRef: React.RefObject<HTMLDivElement | null>,
   metricsRef: React.MutableRefObject<ShipMetrics>,
+  labelRefs: React.MutableRefObject<LabelRefMap>,
 ) {
   const canvasSize = () => {
     const width = Math.max(320, Math.min(containerRef.current?.clientWidth ?? 760, 900));
@@ -168,7 +216,7 @@ function makeSketch(
       p.pop();
     }
 
-    drawReferencePoints(p, metrics);
+    drawReferencePoints(p, metrics, labelRefs.current);
     p.pop();
   };
 }
@@ -202,24 +250,104 @@ function drawHull(p: P5Canvas) {
   p.pop();
 }
 
-function drawReferencePoints(p: P5Canvas, metrics: ShipMetrics) {
+function projectWorldOrigin(p: P5Canvas): {
+  leftPct: number;
+  topPct: number;
+  visible: boolean;
+} {
+  const mv = p._renderer?.uMVMatrix?.mat4;
+  const pm = p._renderer?.uPMatrix?.mat4;
+  if (!mv || !pm) {
+    return { leftPct: 0, topPct: 0, visible: false };
+  }
+
+  // Transform local (0, 0, 0, 1) through model-view then projection matrices.
+  const ex = mv[12];
+  const ey = mv[13];
+  const ez = mv[14];
+  const ew = mv[15];
+
+  const cx = pm[0] * ex + pm[4] * ey + pm[8] * ez + pm[12] * ew;
+  const cy = pm[1] * ex + pm[5] * ey + pm[9] * ez + pm[13] * ew;
+  const cz = pm[2] * ex + pm[6] * ey + pm[10] * ez + pm[14] * ew;
+  const cw = pm[3] * ex + pm[7] * ey + pm[11] * ez + pm[15] * ew;
+
+  if (cw <= 0) {
+    return { leftPct: 0, topPct: 0, visible: false };
+  }
+
+  const ndcX = cx / cw;
+  const ndcY = cy / cw;
+  const ndcZ = cz / cw;
+  const visible =
+    ndcZ >= -1 &&
+    ndcZ <= 1 &&
+    ndcX >= -1.15 &&
+    ndcX <= 1.15 &&
+    ndcY >= -1.15 &&
+    ndcY <= 1.15;
+
+  return {
+    leftPct: (ndcX * 0.5 + 0.5) * 100,
+    topPct: (0.5 - ndcY * 0.5) * 100,
+    visible,
+  };
+}
+
+function drawReferencePoints(
+  p: P5Canvas,
+  metrics: ShipMetrics,
+  labelElements: LabelRefMap,
+) {
   const keel = 35;
   const scale = 14;
   const front = 74;
-  const points = [
-    { label: "G", y: keel - metrics.kgM * scale, x: metrics.transverseGM * 11, color: [241, 86, 79] },
-    { label: "B", y: keel - metrics.kbM * scale, x: 0, color: [62, 157, 255] },
-    { label: "M", y: keel - metrics.kmM * scale, x: 0, color: [45, 211, 164] },
-  ];
-  for (const point of points) {
+  const coords: Record<ReferencePointKey, { x: number; y: number }> = {
+    kg: { x: metrics.transverseGM * 11, y: keel - metrics.kgM * scale },
+    kb: { x: 0, y: keel - metrics.kbM * scale },
+    km: { x: 0, y: keel - metrics.kmM * scale },
+  };
+
+  const projected: Array<{
+    key: ReferencePointKey;
+    leftPct: number;
+    topPct: number;
+    visible: boolean;
+  }> = [];
+
+  for (const meta of REFERENCE_POINT_META) {
+    const { x, y } = coords[meta.key];
     p.push();
-    p.translate(point.x, point.y, front);
+    p.translate(x, y, front);
     p.noStroke();
-    p.fill(...point.color);
+    p.fill(...meta.color);
     p.sphere(7);
-    p.translate(12, 1, 0);
-    p.textSize(17);
-    p.text(point.label, 0, 0);
+    projected.push({ key: meta.key, ...projectWorldOrigin(p) });
     p.pop();
+  }
+
+  // Nudge vertically if two visible labels land on nearly the same screen row.
+  const visibleItems = projected
+    .filter((item) => item.visible)
+    .sort((a, b) => a.topPct - b.topPct);
+  const minGapPct = 5.2;
+  for (let i = 1; i < visibleItems.length; i += 1) {
+    const prev = visibleItems[i - 1];
+    const curr = visibleItems[i];
+    if (curr.topPct - prev.topPct < minGapPct) {
+      curr.topPct = prev.topPct + minGapPct;
+    }
+  }
+
+  for (const item of projected) {
+    const el = labelElements[item.key];
+    if (!el) continue;
+    if (!item.visible) {
+      el.style.opacity = "0";
+      continue;
+    }
+    el.style.left = `${item.leftPct.toFixed(2)}%`;
+    el.style.top = `${item.topPct.toFixed(2)}%`;
+    el.style.opacity = "1";
   }
 }
