@@ -1,4 +1,4 @@
-import { Activity, Anchor, Gauge, Scale, Waves } from "lucide-react";
+import { Activity, Anchor, ChevronDown, Gauge, Scale, Waves } from "lucide-react";
 import { SHIP, type ShipMetrics } from "@/lib/physics";
 
 const tons = (kg: number) => `${(kg / 1000).toFixed(1)} t`;
@@ -64,8 +64,11 @@ export function MetricsPanel({ metrics }: { metrics: ShipMetrics }) {
         </div>
       </div>
 
-      <section className="metric-overview" aria-labelledby="main-metrics-title">
-        <h2 id="main-metrics-title">Datos principales</h2>
+      <details className="metric-overview collapsible-card" open>
+        <summary className="collapsible-summary" id="main-metrics-title">
+          <span>Datos principales</span>
+          <ChevronDown className="collapsible-chevron" aria-hidden="true" />
+        </summary>
         <div className="metric-grid">
           {metricsList.map(({ label, value, icon: Icon }) => (
             <article className="metric-card" key={label}>
@@ -75,10 +78,13 @@ export function MetricsPanel({ metrics }: { metrics: ShipMetrics }) {
             </article>
           ))}
         </div>
-      </section>
+      </details>
 
-      <section className="technical-details" aria-labelledby="technical-details-title">
-        <h2 id="technical-details-title">Parámetros de Flotabilidad y Estabilidad</h2>
+      <details className="technical-details collapsible-card">
+        <summary className="collapsible-summary" id="technical-details-title">
+          <span>Parámetros de Flotabilidad y Estabilidad</span>
+          <ChevronDown className="collapsible-chevron" aria-hidden="true" />
+        </summary>
         <dl className="technical-values">
           <div><dt>Desplazamiento (Δ)</dt><dd>{tons(metrics.totalMassKg)}</dd></div>
           <div><dt>Volumen desplazado (∇)</dt><dd>{metrics.displacedVolumeM3.toFixed(2)} m³</dd></div>
@@ -93,16 +99,6 @@ export function MetricsPanel({ metrics }: { metrics: ShipMetrics }) {
           <div><dt>GM</dt><dd>{metrics.gmM.toFixed(2)} m</dd></div>
           <div><dt>G transversal (yG)</dt><dd>{metrics.transverseGM.toFixed(2)} m</dd></div>
           <div><dt>Momento escorante</dt><dd>{(metrics.heelingMomentKgM / 1000).toFixed(1)} t·m</dd></div>
-        </dl>
-        <h3 className="load-distribution-title">Distribución de la carga</h3>
-        <dl className="load-distribution">
-          {cargoSlots.map(({ label, longitudinal, side }) => {
-            const massKg = metrics.positionedLoads.reduce(
-              (total, load) => total + (load.longitudinal === longitudinal && load.side === side ? load.massKg : 0),
-              0,
-            );
-            return <div key={label}><dt>{label}</dt><dd>{tons(massKg)}</dd></div>;
-          })}
         </dl>
         <details className="parameter-legend">
           <summary>Leyenda didáctica de variables</summary>
@@ -120,7 +116,23 @@ export function MetricsPanel({ metrics }: { metrics: ShipMetrics }) {
             <li><strong>yG:</strong> desplazamiento transversal del centro de gravedad desde la línea central.</li>
           </ul>
         </details>
-      </section>
+      </details>
+
+      <details className="technical-details load-distribution-panel collapsible-card">
+        <summary className="collapsible-summary" id="load-distribution-title">
+          <span>Distribución de la carga</span>
+          <ChevronDown className="collapsible-chevron" aria-hidden="true" />
+        </summary>
+        <dl className="load-distribution">
+          {cargoSlots.map(({ label, longitudinal, side }) => {
+            const massKg = metrics.positionedLoads.reduce(
+              (total, load) => total + (load.longitudinal === longitudinal && load.side === side ? load.massKg : 0),
+              0,
+            );
+            return <div key={label}><dt>{label}</dt><dd>{tons(massKg)}</dd></div>;
+          })}
+        </dl>
+      </details>
     </section>
   );
 }
