@@ -28,6 +28,7 @@ export interface ShipMetrics {
   weightForceN: number;
   floats: boolean;
   draftM: number;
+  immersedDraftM: number;
   kgM: number;
   kbM: number;
   bmM: number;
@@ -119,6 +120,7 @@ export function calculateShipMetrics(loads: CargoLoad[]): ShipMetrics {
     weightForceN,
     floats,
     draftM,
+    immersedDraftM,
     kgM,
     kbM,
     bmM,
