@@ -1,7 +1,7 @@
 "use client";
 
 // Vista principal del aula colaborativa: integra el visor 3D, panel de métricas, controles de carga, participantes y bitácora.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Clipboard, LogOut, Radio, Users, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActivityLog } from "@/components/activity-log";
@@ -13,7 +13,12 @@ import { ShipCanvas } from "@/components/ship-canvas";
 import { TeacherActions } from "@/components/teacher-actions";
 import { useRoomSession } from "@/hooks/use-room-session";
 import { calculateShipMetrics, SHIP } from "@/lib/physics";
-import { playShipHorn, playSinkingAlarm, playUnstableAlarm } from "@/lib/ship-sound";
+import {
+  playShipHorn,
+  startSinkingAlarm,
+  startUnstableAlarm,
+  stopShipAlarms,
+} from "@/lib/ship-sound";
 import type { SessionIdentity } from "@/lib/types";
 
 export function Classroom({
@@ -31,24 +36,44 @@ export function Classroom({
     () => calculateShipMetrics(state?.loads ?? []),
     [state?.loads],
   );
-  const prevStableRef = useRef(true);
-  const prevFloatsRef = useRef(true);
+  const activeAlarm = !metrics.floats
+    ? "sinking"
+    : !metrics.stable
+      ? "unstable"
+      : null;
+  const [prevActiveAlarm, setPrevActiveAlarm] = useState<"sinking" | "unstable" | null>(null);
+
+  if (activeAlarm !== prevActiveAlarm) {
+    setPrevActiveAlarm(activeAlarm);
+    if (alarmMuted) {
+      setAlarmMuted(false);
+    }
+  }
 
   useEffect(() => {
-    const becameSinking = prevFloatsRef.current && !metrics.floats;
-    const becameUnstable = prevStableRef.current && !metrics.stable;
-
-    prevFloatsRef.current = metrics.floats;
-    prevStableRef.current = metrics.stable;
-
-    if (alarmMuted) return;
-
-    if (becameSinking) {
-      void playSinkingAlarm();
-    } else if (becameUnstable) {
-      void playUnstableAlarm();
+    if (alarmMuted || !activeAlarm) {
+      stopShipAlarms();
+      return;
     }
-  }, [metrics.floats, metrics.stable, alarmMuted]);
+
+    const stop =
+      activeAlarm === "sinking" ? startSinkingAlarm() : startUnstableAlarm();
+    return () => {
+      stop();
+    };
+  }, [activeAlarm, alarmMuted]);
+
+  const triggerAlarm = () => {
+    if (alarmMuted) {
+      setAlarmMuted(false);
+      return;
+    }
+    if (activeAlarm === "sinking") {
+      startSinkingAlarm();
+    } else if (activeAlarm === "unstable") {
+      startUnstableAlarm();
+    }
+  };
   const isTeacher = identity.role === "teacher";
   const roomClosed = state?.room.status === "closed";
   const ownLoadCount =
@@ -113,7 +138,7 @@ export function Classroom({
             El peso total supera el empuje máximo (calado límite {SHIP.maxDraftM.toFixed(2)} m). Retira carga de inmediato.
           </span>
           <div className="notice-actions">
-            <button type="button" onClick={() => void playSinkingAlarm()}>
+            <button type="button" onClick={triggerAlarm}>
               <Volume2 /> Sonar alarma
             </button>
             <button type="button" onClick={() => setAlarmMuted((prev) => !prev)}>
@@ -130,7 +155,7 @@ export function Classroom({
             El buque es inestable (GM = {metrics.gmM.toFixed(2)} m ≤ 0). Redistribuye o reduce la altura de la carga.
           </span>
           <div className="notice-actions">
-            <button type="button" onClick={() => void playUnstableAlarm()}>
+            <button type="button" onClick={triggerAlarm}>
               <Volume2 /> Sonar sirena
             </button>
             <button type="button" onClick={() => setAlarmMuted((prev) => !prev)}>
