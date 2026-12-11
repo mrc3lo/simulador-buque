@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Check, Clipboard, LogOut, Radio, Users, Volume2 } from "lucide-react";
+// Vista principal del aula colaborativa: integra el visor 3D, panel de métricas, controles de carga, participantes y bitácora.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Check, Clipboard, LogOut, Radio, Users, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActivityLog } from "@/components/activity-log";
 import { ConnectionBadge } from "@/components/connection-badge";
@@ -11,8 +12,8 @@ import { ParticipantList } from "@/components/participant-list";
 import { ShipCanvas } from "@/components/ship-canvas";
 import { TeacherActions } from "@/components/teacher-actions";
 import { useRoomSession } from "@/hooks/use-room-session";
-import { calculateShipMetrics } from "@/lib/physics";
-import { playShipHorn } from "@/lib/ship-sound";
+import { calculateShipMetrics, SHIP } from "@/lib/physics";
+import { playShipHorn, playSinkingAlarm, playUnstableAlarm } from "@/lib/ship-sound";
 import type { SessionIdentity } from "@/lib/types";
 
 export function Classroom({
@@ -24,15 +25,36 @@ export function Classroom({
 }) {
   const { state, connection, busy, error, act } = useRoomSession(identity);
   const [copied, setCopied] = useState(false);
+  const [alarmMuted, setAlarmMuted] = useState(false);
+  // Recalcula las métricas físicas del buque cada vez que cambia la lista de cargas en la sala.
   const metrics = useMemo(
     () => calculateShipMetrics(state?.loads ?? []),
     [state?.loads],
   );
+  const prevStableRef = useRef(true);
+  const prevFloatsRef = useRef(true);
+
+  useEffect(() => {
+    const becameSinking = prevFloatsRef.current && !metrics.floats;
+    const becameUnstable = prevStableRef.current && !metrics.stable;
+
+    prevFloatsRef.current = metrics.floats;
+    prevStableRef.current = metrics.stable;
+
+    if (alarmMuted) return;
+
+    if (becameSinking) {
+      void playSinkingAlarm();
+    } else if (becameUnstable) {
+      void playUnstableAlarm();
+    }
+  }, [metrics.floats, metrics.stable, alarmMuted]);
   const isTeacher = identity.role === "teacher";
   const roomClosed = state?.room.status === "closed";
   const ownLoadCount =
     state?.loads.filter((load) => load.participantId === identity.participantId).length ?? 0;
 
+  // Copia al portapapeles el enlace directo con el código de sala para compartirlo con los estudiantes.
   const copyInvite = async () => {
     const origin = window.location.origin;
     await navigator.clipboard.writeText(
@@ -83,6 +105,41 @@ export function Classroom({
       {error && connection === "offline" && (
         <div className="room-notice warning">Se muestra el último estado guardado en este dispositivo. Las acciones están pausadas.</div>
       )}
+      {!metrics.floats ? (
+        <div className="room-notice critical" role="alert">
+          <AlertTriangle />
+          <span>
+            <strong>ADVERTENCIA CRÍTICA · EL BUQUE SE VA A HUNDIR:</strong>{" "}
+            El peso total supera el empuje máximo (calado límite {SHIP.maxDraftM.toFixed(2)} m). Retira carga de inmediato.
+          </span>
+          <div className="notice-actions">
+            <button type="button" onClick={() => void playSinkingAlarm()}>
+              <Volume2 /> Sonar alarma
+            </button>
+            <button type="button" onClick={() => setAlarmMuted((prev) => !prev)}>
+              {alarmMuted ? <Volume2 /> : <VolumeX />}
+              {alarmMuted ? "Activar sonido" : "Silenciar"}
+            </button>
+          </div>
+        </div>
+      ) : !metrics.stable ? (
+        <div className="room-notice danger" role="alert">
+          <AlertTriangle />
+          <span>
+            <strong>ALARMA DE INESTABILIDAD:</strong>{" "}
+            El buque es inestable (GM = {metrics.gmM.toFixed(2)} m ≤ 0). Redistribuye o reduce la altura de la carga.
+          </span>
+          <div className="notice-actions">
+            <button type="button" onClick={() => void playUnstableAlarm()}>
+              <Volume2 /> Sonar sirena
+            </button>
+            <button type="button" onClick={() => setAlarmMuted((prev) => !prev)}>
+              {alarmMuted ? <Volume2 /> : <VolumeX />}
+              {alarmMuted ? "Activar sonido" : "Silenciar"}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="simulator-grid">
         <section className="simulation-card">

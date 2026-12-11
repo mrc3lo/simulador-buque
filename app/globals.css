@@ -180,10 +180,20 @@ a { color: inherit; text-decoration: none; }
 .room-code-card > strong { color: var(--navy-900); font-size: 1.65rem; letter-spacing: .19em; }
 .room-code-card button { display: flex; align-items: center; gap: .35rem; padding: .2rem 0 0; border: 0; background: none; color: var(--primary); font-size: .78rem; font-weight: 800; }
 .room-code-card button svg { width: .9rem; }
-.room-notice { display: flex; align-items: center; gap: .6rem; max-width: 1440px; margin: 0 auto 1rem; padding: .75rem 1rem; border-radius: .75rem; font-size: .9rem; }
-.room-notice svg { width: 1rem; }
+.room-notice { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; max-width: 1440px; margin: 0 auto 1rem; padding: .75rem 1rem; border-radius: .75rem; font-size: .9rem; }
+.room-notice svg { width: 1rem; height: 1rem; flex-shrink: 0; }
 .room-notice.closed { background: #e1e7ea; color: #455d66; }
 .room-notice.warning { background: #fff3d5; color: #7a5911; }
+.room-notice.danger { border: 1px solid #f2b8b5; background: #feeceb; color: #8c2521; }
+.room-notice.critical { border: 2px solid #d93832; background: #fddbd9; color: #751714; box-shadow: 0 0 0 0 #d938324d; animation: critical-pulse 1.5s ease-in-out infinite; }
+.notice-actions { display: flex; align-items: center; gap: .45rem; margin-left: auto; }
+.notice-actions button { display: inline-flex; align-items: center; gap: .35rem; padding: .34rem .62rem; border: 1px solid currentColor; border-radius: .5rem; background: #ffffffb8; color: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; transition: background .15s ease; }
+.notice-actions button:hover { background: #ffffff; }
+.notice-actions button svg { width: .85rem; height: .85rem; }
+@keyframes critical-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 #d938324d; }
+  50% { box-shadow: 0 0 0 6px #d9383200; }
+}
 .simulator-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(390px, .95fr); align-items: start; gap: 1rem; max-width: 1440px; margin: auto; }
 .simulation-card, .metrics-panel, .control-card, .participants-card, .activity-card, .teacher-actions { border: 1px solid #cfdee2; border-radius: 1.15rem; background: white; box-shadow: 0 8px 30px #1637450a; }
 .simulation-card { width: 100%; min-width: 0; overflow: hidden; border-color: #17475a; background: var(--navy-950); box-shadow: 0 16px 42px #0b30421c; }
@@ -198,10 +208,10 @@ a { color: inherit; text-decoration: none; }
 .ship-viewport { position: relative; min-height: 390px; overflow: hidden; }
 .ship-canvas canvas { display: block !important; width: 100% !important; height: auto !important; }
 .ship-point-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.ship-point-label { position: absolute; left: 50%; top: 50%; opacity: 0; display: inline-flex; align-items: center; gap: .32rem; padding: .18rem .48rem; border: 1px solid currentColor; border-radius: .45rem; background: #041521d9; font-size: .74rem; line-height: 1.2; white-space: nowrap; transform: translate(11px, -50%); backdrop-filter: blur(4px); box-shadow: 0 2px 8px #00000059; transition: opacity .15s ease; }
-.ship-point-label.is-kg { color: #ff7b75; }
-.ship-point-label.is-kb { color: #68b5ff; }
-.ship-point-label.is-km { color: #4be4b9; }
+.ship-point-label { position: absolute; left: .8rem; top: 50%; opacity: 0; display: inline-flex; align-items: center; gap: .32rem; padding: .18rem .48rem; border: 1px solid currentColor; border-radius: .45rem; background: #041521d9; font-size: .74rem; line-height: 1.2; white-space: nowrap; transform: translateY(-50%); backdrop-filter: blur(4px); box-shadow: 0 2px 8px #00000059; transition: opacity .15s ease; }
+.ship-point-label.is-kg { color: #f1564f; border-color: #f1564f99; background: #2c1014d9; }
+.ship-point-label.is-kb { color: #3e9dff; border-color: #3e9dff99; background: #0a1f36d9; }
+.ship-point-label.is-km { color: #2dd3a4; border-color: #2dd3a499; background: #082824d9; }
 .ship-point-dot { width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .ship-point-code { font-weight: 800; letter-spacing: .03em; }
 .ship-point-value { color: #f3f8fa; font-weight: 700; font-variant-numeric: tabular-nums; }

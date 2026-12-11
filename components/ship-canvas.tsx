@@ -1,5 +1,6 @@
 "use client";
 
+// Visor 3D del buque con p5.js (WebGL): renderiza el casco, contenedores, vista realista/clásica y etiquetas proyectadas KG/KB/KM.
 import { useEffect, useRef, useState } from "react";
 import type { ShipMetrics } from "@/lib/physics";
 
@@ -76,14 +77,17 @@ export function ShipCanvas({ metrics }: { metrics: ShipMetrics }) {
   const realisticRef = useRef(realistic);
   const [failed, setFailed] = useState(false);
 
+  // Configura el ciclo de vida de la instancia p5.js dentro del contenedor DOM.
   useEffect(() => {
     metricsRef.current = metrics;
   }, [metrics]);
 
+  // Configura el ciclo de vida de la instancia p5.js dentro del contenedor DOM.
   useEffect(() => {
     realisticRef.current = realistic;
   }, [realistic]);
 
+  // Configura el ciclo de vida de la instancia p5.js dentro del contenedor DOM.
   useEffect(() => {
     let instance: { remove: () => void } | undefined;
     let disposed = false;
@@ -211,8 +215,8 @@ function makeSketch(
 
     p.push();
     p.translate(0, -25 + draftVisual, 0);
-    // The canvas Y axis points down, so invert the physical heel angle here:
-    // a port-side load must lower the port side of the hull in the view.
+    // En el eje Y del lienzo hacia abajo, se invierte el ángulo de escora físico:
+    // una carga a babor debe inclinar el costado de babor hacia abajo en la vista.
     p.rotateX(-metrics.heelRadians);
 
     if (isRealistic) {
@@ -300,7 +304,7 @@ function projectWorldOrigin(p: P5Canvas): {
     return { leftPct: 0, topPct: 0, visible: false };
   }
 
-  // Transform local (0, 0, 0, 1) through model-view then projection matrices.
+  // Transforma el origen local (0, 0, 0, 1) por las matrices modelo-vista y proyección.
   const ex = mv[12];
   const ey = mv[13];
   const ez = mv[14];
@@ -333,6 +337,7 @@ function projectWorldOrigin(p: P5Canvas): {
   };
 }
 
+// Dibuja el océano animado con una malla de olas suaves sobre un plano marino profundo.
 function drawRealisticOcean(p: P5Canvas, waterY: number) {
   // Deep seabed/ocean backdrop plane.
   p.push();
@@ -384,6 +389,7 @@ function drawRealisticOcean(p: P5Canvas, waterY: number) {
   p.pop();
 }
 
+// Dibuja el buque completo en modo realista (casco, cubierta, superestructura y contenedores).
 function drawRealisticShip(p: P5Canvas, metrics: ShipMetrics) {
   drawRealisticHull(p);
   drawRealisticDeck(p);
@@ -414,6 +420,7 @@ function drawQuadBand(
   }
 }
 
+// Dibuja el casco detallado con obra muerta, franja de flotación, obra viva, timón, hélice y bulbo de proa.
 function drawRealisticHull(p: P5Canvas) {
   const stern = -185;
   const bowShoulder = 135;
@@ -500,6 +507,7 @@ function drawRealisticHull(p: P5Canvas) {
   p.pop();
 }
 
+// Dibuja la cubierta principal, castillo de proa, bordas y escotillas de carga.
 function drawRealisticDeck(p: P5Canvas) {
   // Main steel deck surface.
   p.push();
@@ -540,6 +548,7 @@ function drawRealisticDeck(p: P5Canvas) {
   }
 }
 
+// Dibuja la superestructura, puente de mando, chimenea, radar y botes salvavidas.
 function drawRealisticSuperstructure(p: P5Canvas) {
   // Lower and mid accommodation block (narrowed to avoid clipping side containers).
   p.push();
@@ -594,6 +603,7 @@ function drawRealisticSuperstructure(p: P5Canvas) {
   }
 }
 
+// Dibuja un contenedor individual con color según banda, marcos y nervaduras verticales.
 function drawRealisticContainer(
   p: P5Canvas,
   load: ShipMetrics["positionedLoads"][number],
@@ -628,6 +638,7 @@ function drawRealisticContainer(
   p.pop();
 }
 
+// Dibuja las esferas 3D de KG, KB y KM y actualiza la posición 2D de sus etiquetas HTML.
 function drawReferencePoints(
   p: P5Canvas,
   metrics: ShipMetrics,
@@ -670,11 +681,17 @@ function drawReferencePoints(
     p.pop();
   }
 
-  // Nudge vertically if two visible labels land on nearly the same screen row.
+  // Separa verticalmente las etiquetas visibles en el costado izquierdo si quedan demasiado cerca en pantalla.
+  const minTopPct = 7;
+  const maxTopPct = 85;
   const visibleItems = projected
     .filter((item) => item.visible)
+    .map((item) => ({
+      ...item,
+      topPct: Math.max(minTopPct, Math.min(maxTopPct, item.topPct)),
+    }))
     .sort((a, b) => a.topPct - b.topPct);
-  const minGapPct = 5.2;
+  const minGapPct = 6.8;
   for (let i = 1; i < visibleItems.length; i += 1) {
     const prev = visibleItems[i - 1];
     const curr = visibleItems[i];
@@ -682,16 +699,27 @@ function drawReferencePoints(
       curr.topPct = prev.topPct + minGapPct;
     }
   }
+  if (visibleItems.length > 0 && visibleItems[visibleItems.length - 1].topPct > maxTopPct) {
+    visibleItems[visibleItems.length - 1].topPct = maxTopPct;
+    for (let i = visibleItems.length - 2; i >= 0; i -= 1) {
+      const next = visibleItems[i + 1];
+      const curr = visibleItems[i];
+      if (next.topPct - curr.topPct < minGapPct) {
+        curr.topPct = Math.max(minTopPct, next.topPct - minGapPct);
+      }
+    }
+  }
 
+  const visibleByKey = new Map(visibleItems.map((item) => [item.key, item]));
   for (const item of projected) {
     const el = labelElements[item.key];
     if (!el) continue;
-    if (!item.visible) {
+    const adjusted = visibleByKey.get(item.key);
+    if (!adjusted) {
       el.style.opacity = "0";
       continue;
     }
-    el.style.left = `${item.leftPct.toFixed(2)}%`;
-    el.style.top = `${item.topPct.toFixed(2)}%`;
+    el.style.top = `${adjusted.topPct.toFixed(2)}%`;
     el.style.opacity = "1";
   }
 }
